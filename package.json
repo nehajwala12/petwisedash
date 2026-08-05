@@ -1,0 +1,11 @@
+{
+  "name": "petwise-walmart-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Walmart.com daily gross sales by sub-category — static snapshot dashboard",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel deploy --prod"
+  }
+}
