@@ -4,8 +4,9 @@ Daily gross sales on Walmart.com by sub-category, 12 Mar 2025 – 4 Aug 2026.
 Static single-page dashboard, no build step, no runtime dependencies.
 
 > **Confidential.** This contains PetWise portfolio data. The deployment is
-> password-gated by default and blocked from search indexing. Read
-> [Access control](#access-control) before you share the URL.
+> password-gated by default and blocked from search indexing. The password
+> lives in `middleware.js`, not in Vercel — so **keep this repo private**.
+> Read [Access control](#access-control) before you share the URL.
 
 ---
 
@@ -33,33 +34,68 @@ setting at its default — there is no framework and no build command.
 
 ### Then set the password
 
-The dashboard will **not** serve until you do this:
+The dashboard will **not** serve until you do this — but it happens in the
+repo, not in Vercel. Nothing is configured in the Vercel dashboard.
 
-1. Vercel project → **Settings** → **Environment Variables**
-2. Add `DASHBOARD_PASSWORD` = *(a password of your choosing)*
-3. Optionally add `DASHBOARD_USER` (defaults to `petwise`)
-4. **Redeploy** — Vercel only applies env var changes to new deployments
+Open `middleware.js`. The first block in the file is this:
 
-Until then, every request returns a setup page explaining these steps. That is
-intentional: it makes an accidentally-public deploy impossible.
+```js
+const AUTH = {
+  user: 'petwise',
+  password: 'CHANGE_ME',
+  passwordSha256: '',
+  disableAuth: false,
+};
+```
+
+Replace `CHANGE_ME` with the password you want, commit, push. Vercel redeploys
+and the lock opens. To change the password later, edit the same line again.
+
+Until you do, every request returns a setup page explaining these steps. That
+is intentional: it makes an accidentally-public deploy impossible.
+
+#### Better: store a hash instead of the password
+
+`password` puts the plain text into your git history, where it stays even
+after you change it. To avoid that, store a SHA-256 hash instead:
+
+```bash
+npm run set-password -- "your password here"
+```
+
+That writes the hash into `middleware.js`, blanks the plain-text field, and
+tells you what to commit. The hash cannot be reversed into the password, so
+the repo never contains the secret itself. Pass `--user vidya` to set the
+username at the same time. Either field works — if the hash is filled in it
+wins and `password` is ignored.
+
+Either way: **keep this repo private.** Whoever can read the repo can read the
+password field, or brute-force a weak hash.
 
 ---
 
 ## Access control
 
-`middleware.js` runs on every request and enforces HTTP Basic Auth.
+`middleware.js` runs on every request and enforces HTTP Basic Auth against the
+`AUTH` block at the top of that file.
 
-| Variable | Required | Default | Purpose |
-|---|---|---|---|
-| `DASHBOARD_PASSWORD` | **yes** | — | Password. No value ⇒ dashboard is locked. |
-| `DASHBOARD_USER` | no | `petwise` | Username. |
-| `DASHBOARD_PUBLIC` | no | — | Set to exactly `true` to disable auth and serve to anyone with the URL. |
+| Field | Purpose |
+|---|---|
+| `user` | Username. Defaults to `petwise`. |
+| `password` | Plain-text password. Still `CHANGE_ME` ⇒ dashboard stays locked. |
+| `passwordSha256` | SHA-256 hex of the password. If set, this wins. |
+| `disableAuth` | `true` disables auth and serves to anyone with the URL. |
+
+If a `DASHBOARD_PASSWORD` or `DASHBOARD_USER` environment variable happens to
+exist on the host it overrides these — but you do not need to set them, and
+the file works entirely on its own. That path only exists so you can rotate
+the password without a commit if you ever want to.
 
 Basic Auth is transmitted over HTTPS (Vercel enforces it) but is a shared
 secret, not per-user access. If you need per-person access with an audit
 trail, use **Vercel Deployment Protection** (Settings → Deployment Protection
-→ Vercel Authentication) instead — it ties access to your Vercel team members
-and requires no code. You can run both; Deployment Protection is checked first.
+→ Vercel Authentication) instead — it ties access to your Vercel team members.
+You can run both; Deployment Protection is checked first.
 
 Also applied: `X-Robots-Tag: noindex, nofollow, noarchive`, a `robots.txt`
 disallow, `nosniff`, `SAMEORIGIN` framing, `no-referrer`, and a
@@ -70,11 +106,12 @@ disallow, `nosniff`, `SAMEORIGIN` framing, `no-referrer`, and a
 ## What's in the box
 
 ```
-index.html      the entire dashboard — HTML, CSS, JS and data inlined
-middleware.js   Basic Auth gate (Vercel Routing Middleware, edge runtime)
-vercel.json     security + caching headers
-package.json    "type": "module" so middleware.js parses as ESM. No deps.
-robots.txt      disallow all
+index.html        the entire dashboard — HTML, CSS, JS and data inlined
+middleware.js     Basic Auth gate + the AUTH block you edit. Edge runtime.
+set-password.mjs  optional helper: writes a password hash into middleware.js
+vercel.json       security + caching headers
+package.json      "type": "module" so middleware.js parses as ESM. No deps.
+robots.txt        disallow all
 ```
 
 `index.html` is genuinely self-contained: no CDN, no fonts, no analytics, no

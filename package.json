@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Walmart.com daily gross sales by sub-category — static snapshot dashboard",
   "scripts": {
+    "set-password": "node set-password.mjs",
     "dev": "vercel dev",
     "deploy": "vercel deploy --prod"
   }
